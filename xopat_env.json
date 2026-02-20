@@ -1,0 +1,451 @@
+
+{
+    /*********************************************************************************
+     *        Core viewer configuration, defaults located at 'src/config.json'       *
+     *                                                                               *
+     *              To build example configuration file, run 'grunt env'             *
+     *        Values unchanged are better to left commented/removed (=defaults)      *
+     *           Configuration is written in JSON with comments (JS style)           *
+     ********************************************************************************/
+    "core":
+    /**
+     * @fileoverview xOpat Static configuration: 'ENV'
+     * @typedef xoEnv
+     */{ /**@lends xoEnv */
+    	/* General xOpat Metadata */
+    	"name": "xOpat",
+    	/* Where xOpat redirects the user in case of error */
+    	"gateway": "../",
+    	/* Active configuration in the "client" */
+    	"active_client": "dev",
+    	/**
+         * The Client App static configuration
+         * @typedef {{
+         *   domain: string
+         *   path: string,
+         *   image_group_server: string,
+         *   image_group_protocol: string,
+         *   image_group_preview: string,
+         *   data_group_server: string,
+         *   data_group_protocol: string,
+         *   headers: ?Object,
+         *   js_cookie_expire: ?number,
+         *   js_cookie_path: ?string,
+         *   js_cookie_same_site: ?string,
+         *   js_cookie_secure: ?boolean,
+         *   secureMode: ?boolean,
+         *   redirectUrl: ?string
+         * }} xoClientSetup
+         */
+    	"client": {
+    		"dev": {
+    			/* The Viewer Domain Full URL including protocol NOTE: should end with a slash */
+    			"domain": "http://localhost:9000/",
+    			"path": "path",
+    			"image_group_server": "http://127.0.0.1:60005",
+    			"image_group_protocol": "`${path}/${data}.dzi`", //one-liner expression
+    			"image_group_preview": "`${path}?im=${data}_files/0/0_0.jpg`", //one-liner expression
+    			"data_group_server": "http://127.0.0.1:60005",
+    			"data_group_protocol": "`${path}/mask_${data.join(\",\")}.dzi`", //one-liner expression
+    			"headers": {},
+    			"js_cookie_expire": 365,
+    			"js_cookie_path": "/",
+    			"js_cookie_same_site": "", //string value, lowercase
+    			"js_cookie_secure": false, //boolean - true/false
+    			"js_cookie_domain": null, //by default the viewer domain
+    			"secureMode": false,
+    			"redirectUrl": "redirect.php"
+    		},
+    	},
+    	/**
+         * The Viewer Default Settings, all overrideable through params configuration.
+         * @typedef {{
+         *   sessionName: ?string
+         *   locale: ?string,
+         *   customBlending: ?boolean,
+         *   debugMode: ?boolean,
+         *   webglDebugMode: ?boolean,
+         *   scaleBar: ?boolean,
+         *   statusBar: ?boolean,
+         *   viewport: ?Object,
+         *   activeBackgroundIndex: ?number,
+         *   activeVisualizationIndex: ?number,
+         *   grayscale: ?boolean,
+         *   tileCache: ?boolean,
+         *   preventNavigationShortcuts: ?boolean,
+         *   permaLoadPlugins: ?boolean,
+         *   theme: ?string,
+         *   stackedBackground: ?boolean,
+         *   maxImageCacheCount: ?number,
+         *   webGlPreferredVersion: ?string,
+         *   headers: ?Object,
+         *   preferredFormat: ?string,
+         *   fetchAsync: ?boolean,
+         *   bypassCache: ?boolean,
+         *   bypassCookies: ?boolean,
+         *   bypassCacheLoadTime: ?boolean,
+         *   disablePluginsUi: ?boolean,
+         * }} xoParams
+         */
+    	"setup": {
+    		//viewer session name/ID, can be overridden on background-level configuration
+    		"sessionName": null,
+    		// depends on available locales in locales/ folder
+    		"locale": "en",
+    		"customBlending": false,
+    		"debugMode": false,
+    		"webglDebugMode": false,
+    		"scaleBar": true,
+    		"statusBar": true,
+    		// object that has {"zoomLevel":<zoom>,"point":{"x":<x>,"y":<y>}} default viewport position definition
+    		// point is in the viewport coordinate system of OpenSeadragon
+    		"viewport": null,
+    		// default active indexes for image (background) and data (visualization) group
+    		"activeBackgroundIndex": 0,
+    		"activeVisualizationIndex": 0,
+    		"grayscale": false,
+    		"tileCache": true,
+    		"preventNavigationShortcuts": false,
+    		"permaLoadPlugins": true,
+    		// can disable cookies support
+    		"bypassCookies": false,
+    		// can disable cache data loading
+    		"bypassCache": false,
+    		"bypassCacheLoadTime": false,
+    		// can be dimmed, dark, light, auto
+    		"theme": "auto",
+    		"stackedBackground": false,
+    		"maxImageCacheCount": 1200,
+    		// can be 1.0 or 2.0
+    		"webGlPreferredVersion": "2.0",
+    		// custom headers for image fetching
+    		"headers": {},
+    		// can be anything that supports the protocol of your choice,
+    		// ExtendedDZI supports "png", "zip", "jpg"
+    		"preferredFormat": "zip",
+    		"fetchAsync": false,
+    		// Do not render plugin selection in GUI, but they can still be active
+    		"disablePluginsUi": false
+    	},
+    	/**
+         * The Server status. This object is here just for the reference and
+         * to provide default values; the server shall set up these properties accordingly.
+         * DO NOT modify these
+         * @typedef {{
+         *   name: string
+         *   supportsPost: boolean
+         * }} xoServerState
+         */
+    	"serverStatus": {
+    		"name": null,
+    		// Disable for servers that do not support POST parsing: will not support direct data sharing
+    		"supportsPost": true
+    	},
+    	/**
+         * Below are project-specific paths used internally. Do not modify if you don't know what you are doing.
+         */
+    	"monaco": "src/libs/monaco/",
+    	"openSeadragonPrefix": "openseadragon/build/openseadragon/",
+    	"openSeadragon": "openseadragon.js",
+    	/**
+         * JS Source files. Each group conforms to pre-determined folder path.
+         */
+    	"js": {
+    		// src/libs      key: source / [sources,list]
+    		"libs": {
+    			"jquery": "jquery.min.js",
+    			"i18n": [
+    				"i18next.jquery.min.js",
+    				"i18next.min.js"
+    			],
+    			"kinetic": "kinetic-v5.1.0.min.js",
+    			"scroll_to": "scrollTo.min.js",
+    			"unzip_it": "unzipit.min.js"
+    		},
+    		// src/external  key: source / [sources,list]
+    		"external": {
+    			"protocols": [
+    				"dziexttilesource.js",
+    				"emptytilesource.js"
+    			],
+    			"common": [
+    								"enjoyhint.js",
+				//"cookie-storage.js",
+				"js.cookie.js",
+				"osd_tools.js",
+				"osd_drawer_patch.js",
+				"scalebar.js",
+				"nouislider.min.js"
+    			]
+    		},
+    		/**
+             * Unlike other keys, keys inside 'src' are pre-determined and must be kept:
+             * "env" sets up the browser environment - styles, todo: icons, coding libraries (jQuery)
+             * "loader" is the core component module functionality, loaded as soon as possible.
+             * "deps" are UI dependencies, loaded before JS index code.
+             * "app" contains the core files, loaded after JS index code.
+             *
+             *  key: source / [sources,list]
+             */
+    		"src": {
+    			//"env": "",
+    			"loader": [
+    				"store.js",
+    				"loader.js"
+    			],
+    			"deps": [
+    				"ui-components.js",
+    				"shader-configurator.js"
+    			],
+    			"app": [
+    				"parse-input.js",
+    				"app.js",
+    				"user-interface.js",
+    				"scripts.js",
+    				"layers.js",
+    				"user.js"
+    			]
+    		}
+    	},
+    	/**
+         * Css files shadow the JS structure, with custom keys except for "src"
+         */
+    	"css": {
+    		"libs": {
+    			"primer": "primer_css.css",
+    			"fontawesome": "fontawesome/css/v6-all.css"
+    		},
+    		"external": {
+    			"enjoyhint": "enjoyhint.css",
+    			"nouislider": "nouislider.css"
+    		},
+    		"src": {
+    			"env": [
+    				"assets/style.css",
+    				"assets/xopat.css"
+    			]
+    		}
+    	}
+    },
+    /*********************************************************************************
+     * Plugins configuration, defaults located at 'plugins/[directory]/include.json' *
+     *              To build example configuration file, run 'grunt env'             *
+     *           Configuration is written in JSON with comments (JS style)           *
+     ********************************************************************************/
+    "plugins": {
+        "gui_annotations": {
+        	"name": "Annotations",
+        	"description": "A plugin for annotations creation, management and sharing.",
+        	"permaLoad": false,
+        	//Annotation server API endpoint to store annotations at
+        	"server": null,
+        	//Available annotation object types
+        	"factories": [
+        		"polygon",
+        		"rect",
+        		"ellipse",
+        		"ruler",
+        		"text"
+        	],
+        	//Windowed history + annotation list
+        	"modalHistoryWindow": true,
+        	//Enable adjustment of presets
+        	"enablePresetModify": true,
+        	//Arguments to format convertors
+        	"convertors": {
+        		"format": "native",
+        		//Account for cropping done by BioFormats and OpenSlide
+        		//can be overridden by convertors.imageCoordinatesOffset in plugin arguments
+        		"imageCoordinatesOffset": [
+        			0,
+        			0
+        		]
+        	},
+        	"enabled": true
+        },
+        "custom-pages": {
+        	"name": "Custom Pages in Advanced Menu",
+        	"description": "Populate the advanced menu with custom content.",
+        	"permaLoad": false,
+        	"hidden": true,
+        	"sanitizeConfig": false,
+        	"enabled": true
+        },
+        "empaia": {
+        	"name": "Empaia",
+        	"description": "Empaia Integration: viewing and annotating slides, running analysis jobs.",
+        	"permaLoad": false,
+        	"hidden": true,
+        	// Selected scope parameters to use by default
+        	"cases": {
+        		//    "b10648a7-340d-43fc-a2d9-4d91cc86f33f": {
+        		//        slides: ["b10648a7-340d-43fc-a2d9-4d91cc86f33f"],
+        		//        //optional app to override global app
+        		//        appId: "b10648a7-340d-43fc-a2d9-4d91cc86f33f"
+        		//    }
+        	},
+        	"appId": null,
+        	"enabled": true
+        },
+        "extra-tutorials": {
+        	"name": "Additional Tutorials",
+        	"description": "Enables the inclusion of additional tutorials that are not part of any plugin or other component.",
+        	"permaLoad": false,
+        	"hidden": true,
+        	"server": "",
+        	"enabled": true
+        },
+        "histoviso_explain": {
+        	"name": "Neural Network Inspector",
+        	"description": "TODO",
+        	"hidden": true,
+        	"permaLoad": false,
+        	"enabled": true
+        },
+        "hotkeys": {
+        	"name": "Hotkeys & Shortcuts",
+        	"description": "Custom & Buildin Hotkeys extension",
+        	"permaLoad": false,
+        	"enabled": true
+        },
+        "nav-tracker": {
+        	"name": "Navigation viewport tracker",
+        	"description": "Record the movement of navigator in the viewer.",
+        	"permaLoad": true,
+        	"hidden": true,
+        	"animate": true,
+        	"enabled": true
+        },
+        "playground": {
+        	"name": "Online Playground",
+        	"description": "Allgorithms and scripts applied online on images.",
+        	"hidden": true,
+        	"permaLoad": false,
+        	"enabled": true
+        },
+        "profiler": {
+        	"name": "Measure tile loading time and run profiler",
+        	"hidden": true,
+        	"permaLoad": false,
+        	"enabled": true
+        },
+        "recorder": {
+        	"name": "Recording and playback of presentation",
+        	"description": "Record ROI's using your computer screen - a different approach! Suitable for presentation, emphasis focus or application testing.",
+        	"permaLoad": false,
+        	"enabled": true
+        },
+        "user-session": {
+        	"name": "User sessions",
+        	"description": "Export user sessions and store them using custom API.",
+        	"hidden": true,
+        	"permaLoad": false,
+        	//API Url: auth prompt
+        	"authServer": null,
+        	//API Url: third party authentication
+        	"performAuth": null,
+        	//API url: where to store session exports
+        	"sessionServer": null,
+        	"exportHTML": false,
+        	"headers": null,
+        	"enabled": true
+        },
+        "youtrack-feedback": {
+        	"name": "Feedback Form for xOpat",
+        	"description": "Provide direct feedback about xOpat to YouTrack Dashboard",
+        	"permaLoad": true,
+        	"hidden": true,
+        	"youtrackURL": "https://youtrack.domain",
+        	"formUUID": "form-uuid-from-the-youtrack-webpage",
+        	"enabled": true
+        }
+    },
+    /*********************************************************************************
+     * Modules configuration, defaults located at 'modules/[directory]/include.json' *
+     *              To build example configuration file, run 'grunt env'             *
+     *           Configuration is written in JSON with comments (JS style)           *
+     ********************************************************************************/
+    "modules": {
+        "annotations": {
+        	"enabled": true
+        },
+        "colorMaps": {
+        	"enabled": true
+        },
+        "empaia-wsi-tile-source": {
+        	"enabled": true
+        },
+        "empation-api": {
+        	// See EmpationAPIOptions type for other optional properties
+        	"options": {
+        		"workbenchApiUrl": null,
+        		"anonymousUserId": "anonymous"
+        	},
+        	"enabled": true
+        },
+        "fabricjs": {
+        	"enabled": true
+        },
+        "human-readable-ids": {
+        	"enabled": true
+        },
+        "jwt-decode": {
+        	"enabled": true
+        },
+        "menu-pages": {
+        	"enabled": true
+        },
+        "oidc-client-ts": {
+        	"permaLoad": false,
+        	//How many login retry attempts to perform
+        	"errorLoginRetry": 2,
+        	//Retry timeout in seconds
+        	"retryTimeout": 20,
+        	//Event (login) priority
+        	"eventBeforeOpenPriority": 0,
+        	//Mathod used for auth: "redirect", "popup"
+        	"method": "popup",
+        	//Whether to store the login session in cookies
+        	"useCookiesStore": true,
+        	//OIDC configuration, see https://authts.github.io/oidc-client-ts/classes/UserManagerSettingsStore.html,
+        	"oidc": {
+        		//We recommend not to modify 'redirect_uri'
+        		//Authority ID (url) the OIDC sets in the communication, url used for authorization
+        		"authority": "",
+        		//Client ID of this application, its auth secret (or null)
+        		"client_id": "",
+        		"client_secret": null,
+        		//Default scope for the user
+        		"scope": "openid offline_access",
+        		//Can specify where to redirect after logout, by default the viewer gateway
+        		"post_logout_redirect_uri": null, //by default the logout_redirect_uri
+        		"accessTokenExpiringNotificationTimeInSeconds": 150,
+        		"redirectMethod": "replace",
+        		"redirectTarget": "top"
+        	},
+        	// endpoint to read user info from (if the token e.g. does not cover username)
+        	"oidcUserInfo": null,
+        	// if the refresh token is stored in cookies, provide the name to sync apps
+        	"cookieRefreshTokenName": "_sharedEmpaiaRefreshToken",
+        	"enabled": true
+        },
+        "pollyjs": {
+        	"enabled": true
+        },
+        "sanitize-html": {
+        	"enabled": true
+        },
+        "snapshots": {
+        	"enabled": true
+        },
+        "vega": {
+        	"enabled": true
+        },
+        "vega-secure": {
+        	"enabled": true
+        },
+        "webgl": {
+        	"enabled": true
+        }
+    }
+}

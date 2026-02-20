@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RI-Scale — WSI Browser</title>
+    <style>
+        /* ── Reset & Base ─────────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #f5f6fa;
+            --surface: #ffffff;
+            --text: #1a1d2e;
+            --text-secondary: #6b7194;
+            --primary: #4f6ef7;
+            --primary-hover: #3b5ae0;
+            --primary-light: #eef1fe;
+            --danger: #e74c5e;
+            --danger-bg: #fdf0f1;
+            --success: #22c55e;
+            --success-bg: #f0fdf4;
+            --amber: #f59e0b;
+            --amber-bg: #fffbeb;
+            --border: #e2e5f1;
+            --radius: 14px;
+            --radius-sm: 8px;
+            --shadow-sm: 0 1px 3px rgba(30,40,80,0.06);
+            --shadow-md: 0 4px 24px rgba(30,40,80,0.08);
+            --transition: 0.2s cubic-bezier(.4,0,.2,1);
+            --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── Header ───────────────────────────────────────────── */
+        .header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0 2rem;
+            height: 56px;
+            display: flex;
+            align-items: center;
+            gap: 1.2rem;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .header-brand {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text);
+            letter-spacing: -0.02em;
+        }
+        .header-brand em { color: var(--primary); font-style: normal; }
+
+        /* ── Main ─────────────────────────────────────────────── */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2.5rem 1.5rem 2rem;
+        }
+
+        /* ── Panel grid ───────────────────────────────────────── */
+        .panels {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            width: 100%;
+            max-width: 980px;
+        }
+
+        /* ── Card ─────────────────────────────────────────────── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-md);
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .card-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .card-icon { width: 18px; height: 18px; flex-shrink: 0; }
+
+        /* ── Toast ────────────────────────────────────────────── */
+        .toast {
+            margin-top: 0.75rem;
+            padding: 0.6rem 0.85rem;
+            border-radius: var(--radius-sm);
+            font-size: 0.82rem;
+            line-height: 1.35;
+            display: none;
+            animation: fadeIn 0.2s ease;
+        }
+        .toast.show { display: block; }
+        .toast-error   { background: var(--danger-bg);  color: var(--danger); }
+        .toast-success { background: var(--success-bg); color: var(--success); }
+        .toast-loading { background: var(--amber-bg);   color: var(--amber); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+        /* ── Spinner ──────────────────────────────────────────── */
+        .spinner {
+            width: 16px; height: 16px;
+            border: 2.5px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            display: inline-block;
+        }
+        .spinner-dark { border-color: rgba(0,0,0,0.1); border-top-color: var(--primary); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── File browser ─────────────────────────────────────── */
+        .fb-filter {
+            position: relative;
+            margin-bottom: 0.6rem;
+        }
+        .fb-filter-icon {
+            position: absolute;
+            left: 0.7rem; top: 50%;
+            transform: translateY(-50%);
+            width: 15px; height: 15px;
+            color: var(--text-secondary);
+            pointer-events: none;
+        }
+        .fb-filter-input {
+            width: 100%;
+            height: 36px;
+            padding: 0 0.7rem 0 2rem;
+            font-size: 0.82rem;
+            font-family: var(--font);
+            border: 1.5px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: var(--bg);
+            color: var(--text);
+            outline: none;
+            transition: border-color var(--transition), box-shadow var(--transition);
+        }
+        .fb-filter-input::placeholder { color: var(--text-secondary); opacity: 0.6; }
+        .fb-filter-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79,110,247,0.12);
+        }
+        .fb-filter-clear {
+            position: absolute;
+            right: 0.5rem; top: 50%;
+            transform: translateY(-50%);
+            width: 18px; height: 18px;
+            cursor: pointer;
+            color: var(--text-secondary);
+            display: none;
+            transition: color var(--transition);
+        }
+        .fb-filter-clear:hover { color: var(--danger); }
+        .fb-match { background: rgba(79,110,247,0.13); border-radius: 2px; padding: 0 1px; }
+
+        .breadcrumb {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 0.15rem;
+            font-size: 0.78rem;
+            margin-bottom: 0.75rem;
+            min-height: 24px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            scrollbar-width: none;
+        }
+        .breadcrumb::-webkit-scrollbar { display: none; }
+        .breadcrumb-seg {
+            flex-shrink: 0;
+            color: var(--primary);
+            cursor: pointer;
+            padding: 0.1rem 0.2rem;
+            border-radius: 4px;
+            transition: background var(--transition);
+        }
+        .breadcrumb-seg:hover { background: var(--primary-light); }
+        .breadcrumb-sep { flex-shrink: 0; color: var(--text-secondary); user-select: none; }
+        .breadcrumb-current { color: var(--text); font-weight: 600; cursor: default !important; }
+
+        .file-list {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            max-height: 420px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: var(--bg);
+        }
+        .file-row {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.55rem 0.85rem;
+            font-size: 0.84rem;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border);
+            transition: background var(--transition);
+            min-width: 0;
+        }
+        .file-row:last-child { border-bottom: none; }
+        .file-row:hover { background: var(--surface); }
+        .file-row.loading-row { opacity: 0.55; pointer-events: none; }
+
+        .file-icon { width: 18px; height: 18px; flex-shrink: 0; color: var(--text-secondary); }
+        .file-icon-slide { color: var(--primary); }
+        .file-icon-image { color: var(--amber); }
+        .file-name {
+            flex: 1; min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .file-rel {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            flex-shrink: 10;
+            max-width: 45%; min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            direction: rtl;
+            text-align: left;
+        }
+        .file-badge {
+            font-size: 0.65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            background: var(--primary-light);
+            color: var(--primary);
+            flex-shrink: 0;
+        }
+        .empty-msg {
+            padding: 2rem 1rem;
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.84rem;
+        }
+        .browser-loading { padding: 2rem; text-align: center; }
+
+        /* ── Image viewer modal ──────────────────────────────── */
+        .img-modal-overlay {
+            position: fixed; inset: 0;
+            background: rgba(10,12,20,0.88);
+            z-index: 1000;
+            display: none; opacity: 0;
+            transition: opacity 0.25s ease;
+            backdrop-filter: blur(6px);
+        }
+        .img-modal-overlay.open { display: flex; flex-direction: column; }
+        .img-modal-overlay.visible { opacity: 1; }
+
+        .img-modal-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0.75rem 1.25rem; flex-shrink: 0;
+        }
+        .img-modal-title {
+            font-size: 0.85rem; font-weight: 600;
+            color: rgba(255,255,255,0.85);
+            min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .img-modal-path {
+            font-size: 0.72rem; color: rgba(255,255,255,0.4);
+            margin-left: 0.75rem;
+            min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            direction: rtl; text-align: left;
+        }
+        .img-modal-close {
+            width: 36px; height: 36px;
+            border-radius: 8px; border: none;
+            background: rgba(255,255,255,0.08);
+            color: rgba(255,255,255,0.7);
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s, color 0.15s;
+            flex-shrink: 0; margin-left: 1rem;
+        }
+        .img-modal-close:hover { background: rgba(255,255,255,0.15); color: #fff; }
+
+        .img-modal-body {
+            flex: 1; overflow: hidden; position: relative;
+            cursor: grab;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .img-modal-body.dragging { cursor: grabbing; }
+        .img-modal-body img {
+            position: absolute; top: 0; left: 0;
+            max-width: none; max-height: none;
+            transform-origin: 0 0;
+            user-select: none; -webkit-user-drag: none;
+        }
+
+        .img-modal-controls {
+            display: flex; align-items: center; justify-content: center;
+            gap: 0.5rem; padding: 0.65rem 1rem; flex-shrink: 0;
+        }
+        .img-ctrl-btn {
+            width: 36px; height: 36px;
+            border-radius: 8px; border: none;
+            background: rgba(255,255,255,0.08);
+            color: rgba(255,255,255,0.7);
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s, color 0.15s;
+            font-size: 1.1rem;
+        }
+        .img-ctrl-btn:hover { background: rgba(255,255,255,0.15); color: #fff; }
+        .img-zoom-label {
+            font-size: 0.75rem; color: rgba(255,255,255,0.5);
+            min-width: 48px; text-align: center;
+            font-weight: 600; font-variant-numeric: tabular-nums;
+        }
+
+        /* ── Image loading progress ──────────────────────────── */
+        .img-progress-wrap {
+            position: absolute; left: 50%; top: 50%;
+            transform: translate(-50%, -50%);
+            width: 320px; max-width: 80%;
+            display: none; flex-direction: column; align-items: center; gap: 0.75rem;
+        }
+        .img-progress-wrap.active { display: flex; }
+        .img-progress-track {
+            width: 100%; height: 6px;
+            border-radius: 3px;
+            background: rgba(255,255,255,0.08);
+            overflow: hidden;
+        }
+        .img-progress-bar {
+            height: 100%; border-radius: 3px; width: 0%;
+            background: linear-gradient(90deg, #4f6ef7, #818cf8);
+            transition: width 0.15s ease; position: relative;
+        }
+        .img-progress-bar::after {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
+            animation: progShimmer 1.2s ease infinite;
+        }
+        @keyframes progShimmer {
+            0%   { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        .img-progress-info {
+            display: flex; align-items: baseline; gap: 0.75rem;
+            font-size: 0.78rem; color: rgba(255,255,255,0.55);
+            font-variant-numeric: tabular-nums;
+        }
+        .img-progress-pct {
+            font-size: 1.6rem; font-weight: 700;
+            color: rgba(255,255,255,0.85);
+            letter-spacing: -0.03em; line-height: 1;
+        }
+        .img-progress-detail { font-size: 0.72rem; color: rgba(255,255,255,0.35); }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+    <div class="header-brand">RI-Scale <em>xOpat</em></div>
+</header>
+
+<!-- Main -->
+<main class="main">
+    <div class="panels">
+
+        <!-- File Browser (full-width) -->
+        <div class="card">
+            <div class="card-title">
+                <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                File Browser
+            </div>
+
+            <div class="breadcrumb" id="breadcrumb"></div>
+
+            <div class="fb-filter">
+                <svg class="fb-filter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="fbFilterInput" class="fb-filter-input" type="text"
+                       placeholder="Filter files and folders…" spellcheck="false" />
+                <svg id="fbFilterClear" class="fb-filter-clear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </div>
+
+            <div class="file-list" id="fileList">
+                <div class="browser-loading"><span class="spinner spinner-dark"></span></div>
+            </div>
+
+            <div id="fbToast" class="toast"></div>
+        </div>
+
+    </div>
+</main>
+
+<!-- Image viewer modal -->
+<div class="img-modal-overlay" id="imgModal">
+    <div class="img-modal-header">
+        <div style="min-width:0;display:flex;align-items:baseline;gap:0.5rem;overflow:hidden">
+            <span class="img-modal-title" id="imgModalTitle"></span>
+            <span class="img-modal-path" id="imgModalPath"></span>
+        </div>
+        <button class="img-modal-close" id="imgModalClose" title="Close (Esc)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+    </div>
+    <div class="img-modal-body" id="imgModalBody">
+        <img id="imgModalImg" />
+        <div class="img-progress-wrap" id="imgProgress">
+            <div class="img-progress-info">
+                <span class="img-progress-pct" id="imgProgressPct">0%</span>
+                <span id="imgProgressStats"></span>
+            </div>
+            <div class="img-progress-track">
+                <div class="img-progress-bar" id="imgProgressBar"></div>
+            </div>
+            <div class="img-progress-detail" id="imgProgressDetail"></div>
+        </div>
+    </div>
+    <div class="img-modal-controls">
+        <button class="img-ctrl-btn" id="imgZoomOut" title="Zoom out">−</button>
+        <span class="img-zoom-label" id="imgZoomLabel">100%</span>
+        <button class="img-ctrl-btn" id="imgZoomIn" title="Zoom in">+</button>
+        <button class="img-ctrl-btn" id="imgZoomFit" title="Fit to screen" style="margin-left:0.5rem;font-size:0.75rem;width:auto;padding:0 10px">Fit</button>
+        <button class="img-ctrl-btn" id="imgZoom1x" title="Actual size" style="font-size:0.75rem;width:auto;padding:0 10px">1:1</button>
+    </div>
+</div>
+
+<script>
+(function () {
+    const XOPAT_URL  = {{ xopat_url | tojson }};
+    const BROWSE_ROOT = {{ browse_root | tojson }};
+
+    /* ── Helpers ──────────────────────────────────────────── */
+    function escapeHtml(s) {
+        const d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML;
+    }
+    function escapeAttr(s) {
+        return s.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function extOf(name) {
+        const m = name.match(/\.([^.]+)$/);
+        return m ? m[1].toLowerCase() : '';
+    }
+    function showToast(el, msg, type) {
+        el.textContent = msg;
+        el.className = 'toast show toast-' + type;
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => el.classList.remove('show'), 6000);
+    }
+
+    const fbToast = document.getElementById('fbToast');
+    const breadcrumb = document.getElementById('breadcrumb');
+    const fileList = document.getElementById('fileList');
+
+    /* ═══════════════════════════════════════════════════════
+       FILE BROWSER
+       ═══════════════════════════════════════════════════════ */
+    const FOLDER_SVG = '<svg class="file-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+    const SLIDE_SVG  = '<svg class="file-icon file-icon-slide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><circle cx="12" cy="12" r="4"/><line x1="2" y1="12" x2="8" y2="12"/><line x1="16" y1="12" x2="22" y2="12"/></svg>';
+    const IMAGE_SVG  = '<svg class="file-icon file-icon-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
+    const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png']);
+
+    const fbFilter      = document.getElementById('fbFilterInput');
+    const fbFilterClear = document.getElementById('fbFilterClear');
+
+    let currentBrowsePath = BROWSE_ROOT;
+    let currentBrowseData = null;
+    let fbBusy = false;
+    let searchTimer = null;
+    let searchAbort = null;
+    let isSearchMode = false;
+
+    /* ── Breadcrumb ───────────────────────────────────────── */
+    function renderBreadcrumb(fullPath) {
+        const root = BROWSE_ROOT;
+        // Show the last segment of BROWSE_ROOT as the root label
+        const rootLabel = root.split('/').filter(Boolean).pop() || root;
+        let parts = fullPath.replace(root, '').split('/').filter(Boolean);
+        let html = '<span class="breadcrumb-seg" data-path="' + escapeAttr(root) + '">' + escapeHtml(rootLabel) + '</span>';
+        let accum = root;
+        for (const p of parts) {
+            accum += '/' + p;
+            html += '<span class="breadcrumb-sep">/</span>';
+            html += '<span class="breadcrumb-seg" data-path="' + escapeAttr(accum) + '">' + escapeHtml(p) + '</span>';
+        }
+        breadcrumb.innerHTML = html;
+        const segs = breadcrumb.querySelectorAll('.breadcrumb-seg');
+        if (segs.length > 0) {
+            const last = segs[segs.length - 1];
+            last.classList.add('breadcrumb-current');
+        }
+    }
+
+    breadcrumb.addEventListener('click', (e) => {
+        const seg = e.target.closest('.breadcrumb-seg');
+        if (!seg || seg.classList.contains('breadcrumb-current')) return;
+        browseDir(seg.dataset.path);
+    });
+
+    /* ── Highlight match ──────────────────────────────────── */
+    function highlightMatch(text, query) {
+        if (!query) return escapeHtml(text);
+        const escaped = escapeHtml(text);
+        const idx = escaped.toLowerCase().indexOf(query.toLowerCase());
+        if (idx === -1) return escaped;
+        return escaped.substring(0, idx)
+             + '<span class="fb-match">' + escaped.substring(idx, idx + query.length) + '</span>'
+             + escaped.substring(idx + query.length);
+    }
+
+    /* ── Filter / search ──────────────────────────────────── */
+    function onFilterInput() {
+        const q = fbFilter.value.trim();
+        fbFilterClear.style.display = q ? 'block' : 'none';
+        clearTimeout(searchTimer);
+        if (searchAbort) { searchAbort.abort(); searchAbort = null; }
+        if (!q) {
+            isSearchMode = false;
+            if (currentBrowseData) renderDirList(currentBrowseData);
+            return;
+        }
+        searchTimer = setTimeout(() => runSearch(q), 250);
+    }
+
+    fbFilter.addEventListener('input', onFilterInput);
+    fbFilterClear.addEventListener('click', () => {
+        fbFilter.value = '';
+        fbFilterClear.style.display = 'none';
+        isSearchMode = false;
+        if (currentBrowseData) renderDirList(currentBrowseData);
+        fbFilter.focus();
+    });
+
+    async function runSearch(query) {
+        isSearchMode = true;
+        fileList.innerHTML = '<div class="browser-loading"><span class="spinner spinner-dark"></span></div>';
+        searchAbort = new AbortController();
+        try {
+            const url = '/api/search?q=' + encodeURIComponent(query)
+                      + '&path=' + encodeURIComponent(currentBrowsePath);
+            const resp = await fetch(url, { signal: searchAbort.signal });
+            const data = await resp.json();
+            if (!resp.ok) {
+                fileList.innerHTML = '<div class="empty-msg">' + escapeHtml(data.error || 'Error') + '</div>';
+                return;
+            }
+            renderSearchResults(data, query);
+        } catch (err) {
+            if (err.name === 'AbortError') return;
+            fileList.innerHTML = '<div class="empty-msg">Network error.</div>';
+        }
+    }
+
+    function renderSearchResults(data, query) {
+        if (data.dirs.length === 0 && data.files.length === 0) {
+            fileList.innerHTML = '<div class="empty-msg">No matches for "' + escapeHtml(query) + '"</div>';
+            return;
+        }
+        let html = '';
+        for (const d of data.dirs) {
+            html += '<div class="file-row" data-action="dir" data-path="' + escapeAttr(d.path) + '" title="' + escapeAttr(d.path) + '">'
+                  + FOLDER_SVG
+                  + '<span class="file-name">' + highlightMatch(d.name, query) + '</span>'
+                  + '<span class="file-rel">' + escapeHtml(d.rel) + '</span>'
+                  + '</div>';
+        }
+        for (const f of data.files) {
+            const ext = extOf(f.name);
+            const ftype = f.type || (IMAGE_EXTS.has(ext) ? 'image' : 'wsi');
+            const icon = ftype === 'image' ? IMAGE_SVG : SLIDE_SVG;
+            const action = ftype === 'image' ? 'image' : 'file';
+            html += '<div class="file-row" data-action="' + action + '" data-path="' + escapeAttr(f.path) + '" data-name="' + escapeAttr(f.name) + '" title="' + escapeAttr(f.path) + '">'
+                  + icon
+                  + '<span class="file-name">' + highlightMatch(f.name, query) + '</span>'
+                  + '<span class="file-rel">' + escapeHtml(f.rel) + '</span>'
+                  + '<span class="file-badge">' + escapeHtml(ext) + '</span>'
+                  + '</div>';
+        }
+        if (data.truncated) {
+            html += '<div class="empty-msg">Showing first results — refine your query to see more.</div>';
+        }
+        fileList.innerHTML = html;
+    }
+
+    /* ── Directory listing ────────────────────────────────── */
+    async function browseDir(dirPath) {
+        currentBrowsePath = dirPath;
+        currentBrowseData = null;
+        isSearchMode = false;
+        fbFilter.value = '';
+        fbFilterClear.style.display = 'none';
+        if (searchAbort) { searchAbort.abort(); searchAbort = null; }
+        fileList.innerHTML = '<div class="browser-loading"><span class="spinner spinner-dark"></span></div>';
+        renderBreadcrumb(dirPath);
+        try {
+            const resp = await fetch('/api/browse?path=' + encodeURIComponent(dirPath));
+            const data = await resp.json();
+            if (!resp.ok) {
+                fileList.innerHTML = '<div class="empty-msg">' + escapeHtml(data.error || 'Error') + '</div>';
+                return;
+            }
+            currentBrowseData = data;
+            renderDirList(data);
+        } catch (err) {
+            fileList.innerHTML = '<div class="empty-msg">Network error.</div>';
+        }
+    }
+
+    function renderDirList(data) {
+        if (data.dirs.length === 0 && data.files.length === 0) {
+            fileList.innerHTML = '<div class="empty-msg">No folders or supported files here.</div>';
+            return;
+        }
+        let html = '';
+        if (data.parent) {
+            html += '<div class="file-row" data-action="dir" data-path="' + escapeAttr(data.parent) + '" title="' + escapeAttr(data.parent) + '">'
+                  + FOLDER_SVG
+                  + '<span class="file-name" style="color:var(--text-secondary)">..</span>'
+                  + '</div>';
+        }
+        for (const d of data.dirs) {
+            html += '<div class="file-row" data-action="dir" data-path="' + escapeAttr(d.path) + '" title="' + escapeAttr(d.path) + '">'
+                  + FOLDER_SVG
+                  + '<span class="file-name">' + escapeHtml(d.name) + '</span>'
+                  + '</div>';
+        }
+        for (const f of data.files) {
+            const ext = extOf(f.name);
+            const ftype = f.type || (IMAGE_EXTS.has(ext) ? 'image' : 'wsi');
+            const icon = ftype === 'image' ? IMAGE_SVG : SLIDE_SVG;
+            const action = ftype === 'image' ? 'image' : 'file';
+            html += '<div class="file-row" data-action="' + action + '" data-path="' + escapeAttr(f.path) + '" data-name="' + escapeAttr(f.name) + '" title="' + escapeAttr(f.path) + '">'
+                  + icon
+                  + '<span class="file-name">' + escapeHtml(f.name) + '</span>'
+                  + '<span class="file-badge">' + escapeHtml(ext) + '</span>'
+                  + '</div>';
+        }
+        fileList.innerHTML = html;
+    }
+
+    fileList.addEventListener('click', async (e) => {
+        const row = e.target.closest('.file-row');
+        if (!row || fbBusy) return;
+
+        if (row.dataset.action === 'dir') {
+            browseDir(row.dataset.path);
+            return;
+        }
+        if (row.dataset.action === 'image') {
+            openImageModal(row.dataset.path, row.dataset.name || '');
+            return;
+        }
+
+        // WSI file — load and open in xOpat
+        fbBusy = true;
+        row.classList.add('loading-row');
+        showToast(fbToast, 'Loading slide…', 'loading');
+
+        try {
+            const resp = await fetch('/api/load_path', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: row.dataset.path }),
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+                showToast(fbToast, data.error || 'Failed to load.', 'error');
+                return;
+            }
+            showToast(fbToast, 'Loaded — opening xOpat…', 'success');
+            setTimeout(() => window.open(data.url, '_blank'), 350);
+        } catch (err) {
+            showToast(fbToast, 'Network error: ' + err.message, 'error');
+        } finally {
+            fbBusy = false;
+            row.classList.remove('loading-row');
+        }
+    });
+
+    /* ═══════════════════════════════════════════════════════
+       IMAGE VIEWER MODAL
+       ═══════════════════════════════════════════════════════ */
+    const imgModal      = document.getElementById('imgModal');
+    const imgModalBody  = document.getElementById('imgModalBody');
+    const imgModalImg   = document.getElementById('imgModalImg');
+    const imgModalTitle = document.getElementById('imgModalTitle');
+    const imgModalPath  = document.getElementById('imgModalPath');
+    const imgZoomLabel  = document.getElementById('imgZoomLabel');
+    const imgProgress   = document.getElementById('imgProgress');
+    const imgProgressBar   = document.getElementById('imgProgressBar');
+    const imgProgressPct   = document.getElementById('imgProgressPct');
+    const imgProgressStats = document.getElementById('imgProgressStats');
+    const imgProgressDetail = document.getElementById('imgProgressDetail');
+
+    let imgZoom = 1, imgPanX = 0, imgPanY = 0;
+    let imgNatW = 0, imgNatH = 0;
+    let imgDragging = false;
+    let imgDragStartX = 0, imgDragStartY = 0, imgDragPanX = 0, imgDragPanY = 0;
+    let imgAbort = null, imgObjUrl = null, imgLoadStart = 0;
+
+    function formatBytes(b) {
+        if (b < 1024) return b + ' B';
+        if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+        return (b / 1048576).toFixed(1) + ' MB';
+    }
+
+    function openImageModal(path, name) {
+        imgModalTitle.textContent = name || path.split('/').pop();
+        imgModalPath.textContent = path;
+        if (imgObjUrl) { URL.revokeObjectURL(imgObjUrl); imgObjUrl = null; }
+        imgModalImg.style.display = 'none';
+        imgModalImg.src = '';
+        imgZoom = 1; imgPanX = 0; imgPanY = 0;
+        imgProgressBar.style.width = '0%';
+        imgProgressPct.textContent = '0%';
+        imgProgressStats.textContent = '';
+        imgProgressDetail.textContent = 'Connecting…';
+        imgProgress.classList.add('active');
+        imgModal.classList.add('open');
+        requestAnimationFrame(() => imgModal.classList.add('visible'));
+
+        if (imgAbort) { imgAbort.abort(); imgAbort = null; }
+        imgLoadStart = Date.now();
+        imgAbort = new AbortController();
+        const imgUrl = '/api/image?path=' + encodeURIComponent(path);
+
+        fetchImageWithProgress(imgUrl, imgAbort.signal)
+            .catch(err => {
+                if (err.name === 'AbortError') return null;
+                return loadImageDirect(imgUrl);
+            })
+            .then(blob => {
+                if (!blob) return;
+                imgObjUrl = URL.createObjectURL(blob);
+                showLoadedImage(imgObjUrl);
+            })
+            .catch(err => {
+                if (err.name === 'AbortError') return;
+                imgProgressPct.textContent = '!';
+                imgProgressDetail.textContent = 'Failed to load image';
+            });
+    }
+
+    function fetchImageWithProgress(url, signal) {
+        return fetch(url, { signal, cache: 'no-store' }).then(response => {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const total = parseInt(response.headers.get('Content-Length') || '0', 10);
+            if (!response.body || !response.body.getReader) return response.blob();
+            const reader = response.body.getReader();
+            const chunks = [];
+            let loaded = 0;
+            function pump() {
+                return reader.read().then(({ done, value }) => {
+                    if (done) {
+                        imgProgressBar.style.width = '100%';
+                        imgProgressPct.textContent = '100%';
+                        imgProgressDetail.textContent = 'Done in ' + ((Date.now() - imgLoadStart) / 1000).toFixed(1) + 's';
+                        const all = new Uint8Array(loaded);
+                        let off = 0;
+                        for (const c of chunks) { all.set(c, off); off += c.length; }
+                        return new Blob([all]);
+                    }
+                    chunks.push(value);
+                    loaded += value.length;
+                    if (total > 0) {
+                        const pct = Math.min(loaded / total, 1);
+                        imgProgressBar.style.width = (pct * 100).toFixed(1) + '%';
+                        imgProgressPct.textContent = Math.round(pct * 100) + '%';
+                        const elapsed = (Date.now() - imgLoadStart) / 1000;
+                        imgProgressStats.textContent = formatBytes(loaded) + ' / ' + formatBytes(total);
+                        imgProgressDetail.textContent = formatBytes(elapsed > 0 ? loaded / elapsed : 0) + '/s';
+                    } else {
+                        imgProgressBar.style.width = '60%';
+                        imgProgressPct.textContent = '…';
+                        imgProgressStats.textContent = formatBytes(loaded);
+                    }
+                    return pump();
+                });
+            }
+            return pump();
+        });
+    }
+
+    function loadImageDirect(url) {
+        imgProgressBar.style.width = '50%';
+        imgProgressPct.textContent = '…';
+        imgProgressDetail.textContent = 'Loading (direct)…';
+        return new Promise((resolve, reject) => {
+            const tmp = new Image();
+            tmp.crossOrigin = 'anonymous';
+            tmp.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = tmp.naturalWidth;
+                canvas.height = tmp.naturalHeight;
+                canvas.getContext('2d').drawImage(tmp, 0, 0);
+                canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('toBlob failed')));
+            };
+            tmp.onerror = () => reject(new Error('Image load failed'));
+            tmp.src = url;
+        });
+    }
+
+    function showLoadedImage(blobUrl) {
+        imgModalImg.onload = () => {
+            imgNatW = imgModalImg.naturalWidth;
+            imgNatH = imgModalImg.naturalHeight;
+            imgProgress.classList.remove('active');
+            imgModalImg.style.display = '';
+            requestAnimationFrame(() => requestAnimationFrame(imgFitToScreen));
+        };
+        imgModalImg.onerror = () => {
+            imgProgressPct.textContent = '!';
+            imgProgressDetail.textContent = 'Failed to render image';
+        };
+        imgModalImg.src = blobUrl;
+    }
+
+    function closeImageModal() {
+        if (imgAbort) { imgAbort.abort(); imgAbort = null; }
+        imgModal.classList.remove('visible');
+        setTimeout(() => {
+            imgModal.classList.remove('open');
+            imgModalImg.src = '';
+            imgModalImg.style.display = 'none';
+            imgProgress.classList.remove('active');
+            if (imgObjUrl) { URL.revokeObjectURL(imgObjUrl); imgObjUrl = null; }
+        }, 250);
+    }
+
+    function imgApplyTransform() {
+        imgModalImg.style.transform = 'translate(' + imgPanX + 'px,' + imgPanY + 'px) scale(' + imgZoom + ')';
+        imgZoomLabel.textContent = Math.round(imgZoom * 100) + '%';
+    }
+
+    function imgFitToScreen() {
+        if (!imgNatW || !imgNatH) return;
+        const scale = Math.min((imgModalBody.clientWidth - 40) / imgNatW,
+                               (imgModalBody.clientHeight - 40) / imgNatH, 1);
+        imgZoom = scale;
+        imgPanX = (imgModalBody.clientWidth  - imgNatW * imgZoom) / 2;
+        imgPanY = (imgModalBody.clientHeight - imgNatH * imgZoom) / 2;
+        imgApplyTransform();
+    }
+
+    function imgSetZoom(newZoom, cx, cy) {
+        if (cx === undefined) cx = imgModalBody.clientWidth  / 2;
+        if (cy === undefined) cy = imgModalBody.clientHeight / 2;
+        const clamp = Math.max(0.05, Math.min(newZoom, 30));
+        const ratio = clamp / imgZoom;
+        imgPanX = cx - ratio * (cx - imgPanX);
+        imgPanY = cy - ratio * (cy - imgPanY);
+        imgZoom = clamp;
+        imgApplyTransform();
+    }
+
+    document.getElementById('imgModalClose').addEventListener('click', closeImageModal);
+    imgModal.addEventListener('click', e => {
+        if (e.target === imgModal || e.target === imgModalBody) closeImageModal();
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && imgModal.classList.contains('open')) closeImageModal();
+    });
+    document.getElementById('imgZoomIn').addEventListener('click',  () => imgSetZoom(imgZoom * 1.3));
+    document.getElementById('imgZoomOut').addEventListener('click', () => imgSetZoom(imgZoom / 1.3));
+    document.getElementById('imgZoomFit').addEventListener('click', imgFitToScreen);
+    document.getElementById('imgZoom1x').addEventListener('click', () => {
+        imgPanX = (imgModalBody.clientWidth  - imgNatW) / 2;
+        imgPanY = (imgModalBody.clientHeight - imgNatH) / 2;
+        imgZoom = 1;
+        imgApplyTransform();
+    });
+
+    imgModalBody.addEventListener('wheel', e => {
+        e.preventDefault();
+        const rect = imgModalBody.getBoundingClientRect();
+        imgSetZoom(imgZoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15),
+                   e.clientX - rect.left, e.clientY - rect.top);
+    }, { passive: false });
+
+    imgModalBody.addEventListener('mousedown', e => {
+        if (e.button !== 0 || e.target.tagName === 'BUTTON') return;
+        e.preventDefault();
+        imgDragging = true;
+        imgDragStartX = e.clientX; imgDragStartY = e.clientY;
+        imgDragPanX = imgPanX; imgDragPanY = imgPanY;
+        imgModalBody.classList.add('dragging');
+    });
+    document.addEventListener('mousemove', e => {
+        if (!imgDragging) return;
+        imgPanX = imgDragPanX + (e.clientX - imgDragStartX);
+        imgPanY = imgDragPanY + (e.clientY - imgDragStartY);
+        imgApplyTransform();
+    });
+    document.addEventListener('mouseup', () => {
+        if (!imgDragging) return;
+        imgDragging = false;
+        imgModalBody.classList.remove('dragging');
+    });
+
+    /* ═══════════════════════════════════════════════════════
+       INIT
+       ═══════════════════════════════════════════════════════ */
+    browseDir(BROWSE_ROOT);
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,3 @@
+[submodule "xopat"]
+	path = xopat
+	url = https://github.com/RationAI/xopat.git

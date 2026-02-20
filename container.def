@@ -1,0 +1,139 @@
+Bootstrap: docker
+From: ubuntu:22.04
+
+%labels
+    Name        ri-scale-xopat
+    Version     1.0
+    Description Standalone WSI file browser + xOpat viewer
+    Author      ri-scale
+
+%environment
+    export LANG=C.UTF-8
+    export LC_ALL=C.UTF-8
+    export DEBIAN_FRONTEND=noninteractive
+    # Default data root — override at runtime via DATA_DIR or DATA env vars
+    export DATA_DIR=${DATA_DIR:-${DATA:-/data}}
+
+%files
+    server.py         /app/server.py
+    templates/        /app/templates/
+    xopat_env.json    /app/xopat_env.json
+    custom_patches/   /app/custom_patches/
+    requirements.txt  /app/requirements.txt
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+    export LANG=C.UTF-8
+
+    # ── System packages ───────────────────────────────────────────────────
+    apt-get update -qq && apt-get install -y --no-install-recommends \
+        python3 \
+        python3-pip \
+        python3-venv \
+        nodejs \
+        npm \
+        openslide-tools \
+        libopenslide-dev \
+        libopenjp2-7 \
+        libtiff5-dev \
+        git \
+        curl \
+        ca-certificates \
+        && rm -rf /var/lib/apt/lists/*
+
+    # ── Python dependencies ───────────────────────────────────────────────
+    pip3 install --no-cache-dir -r /app/requirements.txt
+
+    # ── xOpat (pinned to v2.2.0) ─────────────────────────────────────────
+    git clone https://github.com/RationAI/xopat.git /app/xopat
+    cd /app/xopat && git checkout ea01286eacb467052145e839c9a95a4bff6ac19c
+
+    # RationAI OpenSeadragon fork (required by xOpat)
+    git clone https://github.com/RationAI/openseadragon.git /app/xopat/openseadragon
+    cd /app/xopat/openseadragon && npm install
+
+    # xOpat npm dependencies
+    cd /app/xopat && npm install
+
+    # ── Install xOpat environment config ─────────────────────────────────
+    mkdir -p /app/xopat/env
+    cp /app/xopat_env.json /app/xopat/env/env.json
+
+    # Custom patches → xOpat src/external directory
+    if [ -d /app/custom_patches ]; then
+        mkdir -p /app/xopat/src/external
+        for patch in /app/custom_patches/*; do
+            [ -f "$patch" ] || continue
+            cp "$patch" /app/xopat/src/external/
+        done
+    fi
+
+    # Cleanup
+    apt-get clean
+    rm -rf /tmp/* /var/tmp/*
+
+%runscript
+    #!/bin/bash
+    # Resolve browse root from environment
+    BROWSE_ROOT="${DATA_DIR:-${DATA:-/data}}"
+
+    # Print info banner
+    HOSTNAME="$(hostname 2>/dev/null || echo localhost)"
+    echo ""
+    echo "╔══════════════════════════════════════════════════════════════════╗"
+    echo "║              ri-scale-xopat WSI Browser                        ║"
+    echo "╚══════════════════════════════════════════════════════════════════╝"
+    echo ""
+    echo "  Data root : $BROWSE_ROOT"
+    echo "  xOpat     : http://localhost:9000"
+    echo "  Tile server: http://localhost:60005"
+    echo "  Browser UI : http://localhost:60005/slides"
+    echo ""
+    echo "  SSH port forwarding (run on your local machine):"
+    echo "  ssh -N -L 9000:localhost:9000 -L 60005:localhost:60005 $HOSTNAME"
+    echo ""
+
+    # Start xOpat Node server in the background
+    echo "Starting xOpat..."
+    (cd /app/xopat && npm run s-node) &
+    XOPAT_PID=$!
+
+    # Trap signals to clean up background process
+    trap "kill $XOPAT_PID 2>/dev/null; exit 0" SIGTERM SIGINT
+
+    # Start Flask tile server in foreground
+    echo "Starting tile server..."
+    export DATA_DIR="$BROWSE_ROOT"
+    python3 /app/server.py --listen 0.0.0.0 --port 60005
+
+%startscript
+    #!/bin/bash
+    # Used with: apptainer instance start container.sif <name>
+    BROWSE_ROOT="${DATA_DIR:-${DATA:-/data}}"
+    export DATA_DIR="$BROWSE_ROOT"
+    (cd /app/xopat && npm run s-node) &
+    python3 /app/server.py --listen 0.0.0.0 --port 60005
+
+%help
+    ri-scale-xopat — Whole Slide Image file browser with xOpat viewer.
+
+    REQUIREMENTS
+      - DATA_DIR or DATA env var pointing to your slides directory
+      - Ports 9000 (xOpat) and 60005 (tile server) must be available
+
+    QUICK START
+      apptainer run --bind /path/to/slides:/data container.sif
+
+      # Or bind a custom path and point DATA_DIR to it:
+      DATA_DIR=/mnt/slides apptainer run \
+          --bind /mnt/slides:/mnt/slides \
+          container.sif
+
+    PORT FORWARDING (HPC)
+      After launching, forward ports from the compute node to your laptop:
+        ssh -N -L 9000:localhost:9000 -L 60005:localhost:60005 <compute-node>
+      Then open http://localhost:60005/slides in your browser.
+
+    INSTANCE MODE (run in background)
+      apptainer instance start --bind /path/to/slides:/data container.sif viewer
+      apptainer instance stop viewer
